@@ -1,0 +1,15 @@
+[project]
+name = "plotly-py"
+version = "0.1.0"
+description = "Typed chart tool: GraphSpec -> Plotly figure-spec JSON (data by reference)"
+requires-python = ">=3.12"
+dependencies = ["plotly", "pandas", "pydantic>=2"]
+
+[project.optional-dependencies]
+dev = ["pytest", "requests", "numpy", "pandas-stubs"]
+
+[tool.setuptools]
+packages = ["plotly_py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

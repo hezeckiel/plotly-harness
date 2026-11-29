@@ -1,0 +1,13 @@
+node_modules/
+dist/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.pyright/
+.venv/
+venv/
+.env
+.env.*
+.DS_Store
+*.log
+.vite/

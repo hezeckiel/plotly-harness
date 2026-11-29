@@ -1,0 +1,22 @@
+{
+ "name": "balances_by_market",
+ "chart_type": "bar",
+ "bar_mode": "group",
+ "title": "Average month-end balance by market, grouped by currency (2025, synthetic)",
+ "x_title": "Market",
+ "y_title": "Balance (currency units)",
+ "series": [
+  {
+   "dataset": "balances",
+   "x": "market",
+   "y": "balance",
+   "label": "Balance",
+   "group_by": "currency",
+   "aggregate": "mean"
+  }
+ ],
+ "y_format": {
+  "style": "plain",
+  "compact": true
+ }
+}

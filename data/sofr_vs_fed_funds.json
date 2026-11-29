@@ -1,0 +1,7 @@
+{
+  "name": "sofr_vs_fed_funds",
+  "description": "SOFR and effective fed funds rate, joined on date",
+  "source": "FRED (SOFR, EFFR), derived",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

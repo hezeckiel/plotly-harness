@@ -1,0 +1,7 @@
+{
+  "name": "balances",
+  "description": "Month-end balances by market and currency (2025)",
+  "source": "Synthetic (seed 42)",
+  "synthetic": true,
+  "fetched_at": "2026-11-29"
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "name": "balances_by_market",
+  "data": [
+    {
+      "meta": {
+        "dataset": "balances",
+        "columns": {
+          "x": "market",
+          "y": "balance"
+        },
+        "group": {
+          "column": "currency",
+          "value": "USD"
+        },
+        "aggregate": "mean",
+        "color": null,
+        "format": {
+          "style": "plain",
+          "currency": null,
+          "compact": true,
+          "decimals": null
+        }
+      },
+      "name": "Balance \u00b7 USD",
+      "type": "bar"
+    },
+    {
+      "meta": {
+        "dataset": "balances",
+        "columns": {
+          "x": "market",
+          "y": "balance"
+        },
+        "group": {
+          "column": "currency",
+          "value": "EUR"
+        },
+        "aggregate": "mean",
+        "color": null,
+        "format": {
+          "style": "plain",
+          "currency": null,
+          "compact": true,
+          "decimals": null
+        }
+      },
+      "name": "Balance \u00b7 EUR",
+      "type": "bar"
+    },
+    {
+      "meta": {
+        "dataset": "balances",
+        "columns": {
+          "x": "market",
+          "y": "balance"
+        },
+        "group": {
+          "column": "currency",
+          "value": "JPY"
+        },
+        "aggregate": "mean",
+        "color": null,
+        "format": {
+          "style": "plain",
+          "currency": null,
+          "compact": true,
+          "decimals": null
+        }
+      },
+      "name": "Balance \u00b7 JPY",
+      "type": "bar"
+    }
+  ],
+  "layout": {
+    "title": {
+      "text": "Average month-end balance by market, grouped by currency (2025, synthetic)"
+    },
+    "xaxis": {
+      "title": {
+        "text": "Market"
+      },
+      "type": "category"
+    },
+    "yaxis": {
+      "title": {
+        "text": "Balance (currency units)"
+      }
+    },
+    "legend": {
+      "orientation": "h",
+      "y": -0.2
+    },
+    "margin": {
+      "t": 60,
+      "r": 60,
+      "b": 40,
+      "l": 70
+    },
+    "hovermode": "closest",
+    "colorway": [
+      "#2a6fdb",
+      "#e8833a",
+      "#2a9d6f",
+      "#c0392b",
+      "#8e6bbf",
+      "#7f8c8d"
+    ],
+    "barmode": "group"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "name": "sofr_vs_fed_funds",
+  "data": [
+    {
+      "meta": {
+        "dataset": "sofr_vs_fed_funds",
+        "columns": {
+          "x": "date",
+          "y": "sofr"
+        },
+        "group": null,
+        "aggregate": null,
+        "color": "blue",
+        "format": {
+          "style": "percent",
+          "currency": null,
+          "compact": false,
+          "decimals": 2
+        }
+      },
+      "mode": "lines",
+      "name": "SOFR",
+      "yaxis": "y",
+      "type": "scatter"
+    },
+    {
+      "meta": {
+        "dataset": "sofr_vs_fed_funds",
+        "columns": {
+          "x": "date",
+          "y": "fed_funds"
+        },
+        "group": null,
+        "aggregate": null,
+        "color": "orange",
+        "format": {
+          "style": "percent",
+          "currency": null,
+          "compact": false,
+          "decimals": 2
+        }
+      },
+      "mode": "lines",
+      "name": "EFFR",
+      "yaxis": "y",
+      "type": "scatter"
+    }
+  ],
+  "layout": {
+    "title": {
+      "text": "SOFR vs effective fed funds rate, 2026 YTD"
+    },
+    "xaxis": {
+      "title": {
+        "text": "Date"
+      },
+      "type": "date"
+    },
+    "yaxis": {
+      "title": {
+        "text": "Rate (%)"
+      }
+    },
+    "legend": {
+      "orientation": "h",
+      "y": -0.2
+    },
+    "margin": {
+      "t": 60,
+      "r": 60,
+      "b": 40,
+      "l": 70
+    },
+    "hovermode": "x unified",
+    "colorway": [
+      "#2a6fdb",
+      "#e8833a",
+      "#2a9d6f",
+      "#c0392b",
+      "#8e6bbf",
+      "#7f8c8d"
+    ]
+  }
+}

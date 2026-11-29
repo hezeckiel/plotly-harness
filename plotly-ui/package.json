@@ -1,0 +1,25 @@
+{
+  "name": "plotly-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "d3-dsv": "^3.0.2",
+    "plotly.js-dist-min": "^4.3.1",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@types/d3-dsv": "^3.0.7",
+    "@types/node": "^26.6.11",
+    "@types/plotly.js-dist-min": "^2.3.4",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vue-tsc": "^3.3.14"
+  }
+}

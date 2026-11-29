@@ -1,0 +1,7 @@
+{
+  "name": "fed_funds",
+  "description": "Effective federal funds rate (%)",
+  "source": "FRED (EFFR)",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

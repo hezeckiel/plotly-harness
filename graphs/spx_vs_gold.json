@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "name": "spx_vs_gold",
+  "data": [
+    {
+      "meta": {
+        "dataset": "spx_vs_gold",
+        "columns": {
+          "x": "date",
+          "y": "spx_close"
+        },
+        "group": null,
+        "aggregate": null,
+        "color": "blue",
+        "format": {
+          "style": "plain",
+          "currency": null,
+          "compact": false,
+          "decimals": 0
+        }
+      },
+      "mode": "lines",
+      "name": "S&P 500",
+      "yaxis": "y",
+      "type": "scatter"
+    },
+    {
+      "meta": {
+        "dataset": "spx_vs_gold",
+        "columns": {
+          "x": "date",
+          "y": "gold_close"
+        },
+        "group": null,
+        "aggregate": null,
+        "color": "yellow",
+        "format": {
+          "style": "currency",
+          "currency": "USD",
+          "compact": false,
+          "decimals": 0
+        }
+      },
+      "mode": "lines",
+      "name": "Gold (GC=F)",
+      "yaxis": "y2",
+      "type": "scatter"
+    }
+  ],
+  "layout": {
+    "title": {
+      "text": "S&P 500 vs gold futures, 2026 YTD"
+    },
+    "xaxis": {
+      "title": {
+        "text": "Date"
+      },
+      "type": "date"
+    },
+    "yaxis": {
+      "title": {
+        "text": "S&P 500 (index points)"
+      }
+    },
+    "legend": {
+      "orientation": "h",
+      "y": -0.2
+    },
+    "margin": {
+      "t": 60,
+      "r": 60,
+      "b": 40,
+      "l": 70
+    },
+    "hovermode": "x unified",
+    "colorway": [
+      "#2a6fdb",
+      "#e8833a",
+      "#2a9d6f",
+      "#c0392b",
+      "#8e6bbf",
+      "#7f8c8d"
+    ],
+    "yaxis2": {
+      "title": {
+        "text": "Gold (USD/oz)"
+      },
+      "overlaying": "y",
+      "side": "right",
+      "showgrid": false
+    }
+  }
+}

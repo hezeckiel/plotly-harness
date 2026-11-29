@@ -1,0 +1,7 @@
+{
+  "name": "spx_ohlcv",
+  "description": "S&P 500 index, daily OHLCV, 2026 YTD",
+  "source": "Yahoo Finance (^GSPC)",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

@@ -1,0 +1,24 @@
+{
+ "name": "spx_candlestick",
+ "chart_type": "candlestick",
+ "title": "S&P 500 daily candles, 2026 YTD",
+ "x_title": "Date",
+ "y_title": "Index points",
+ "series": [
+  {
+   "dataset": "spx_ohlcv",
+   "x": "date",
+   "label": "S&P 500",
+   "ohlc": {
+    "open": "open",
+    "high": "high",
+    "low": "low",
+    "close": "close"
+   }
+  }
+ ],
+ "y_format": {
+  "style": "plain",
+  "decimals": 0
+ }
+}

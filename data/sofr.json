@@ -1,0 +1,7 @@
+{
+  "name": "sofr",
+  "description": "Secured Overnight Financing Rate (%)",
+  "source": "FRED (SOFR)",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

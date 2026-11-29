@@ -1,0 +1,34 @@
+{
+ "name": "spx_vs_gold",
+ "chart_type": "line",
+ "title": "S&P 500 vs gold futures, 2026 YTD",
+ "x_title": "Date",
+ "y_title": "S&P 500 (index points)",
+ "y2_title": "Gold (USD/oz)",
+ "series": [
+  {
+   "dataset": "spx_vs_gold",
+   "x": "date",
+   "y": "spx_close",
+   "label": "S&P 500",
+   "color": "blue"
+  },
+  {
+   "dataset": "spx_vs_gold",
+   "x": "date",
+   "y": "gold_close",
+   "label": "Gold (GC=F)",
+   "axis": "secondary",
+   "color": "yellow"
+  }
+ ],
+ "y_format": {
+  "style": "plain",
+  "decimals": 0
+ },
+ "y2_format": {
+  "style": "currency",
+  "currency": "USD",
+  "decimals": 0
+ }
+}

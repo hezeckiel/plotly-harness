@@ -1,0 +1,7 @@
+{
+  "name": "gold_ohlcv",
+  "description": "CME gold futures, daily OHLCV, 2026 YTD",
+  "source": "Yahoo Finance (GC=F)",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

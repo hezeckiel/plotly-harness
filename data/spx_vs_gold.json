@@ -1,0 +1,7 @@
+{
+  "name": "spx_vs_gold",
+  "description": "S&P 500 and gold futures closes, joined on date",
+  "source": "Yahoo Finance (^GSPC, GC=F), derived",
+  "synthetic": false,
+  "fetched_at": "2026-11-29"
+}

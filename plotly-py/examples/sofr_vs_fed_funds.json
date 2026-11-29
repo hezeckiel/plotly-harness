@@ -1,0 +1,27 @@
+{
+ "name": "sofr_vs_fed_funds",
+ "chart_type": "line",
+ "title": "SOFR vs effective fed funds rate, 2026 YTD",
+ "x_title": "Date",
+ "y_title": "Rate (%)",
+ "series": [
+  {
+   "dataset": "sofr_vs_fed_funds",
+   "x": "date",
+   "y": "sofr",
+   "label": "SOFR",
+   "color": "blue"
+  },
+  {
+   "dataset": "sofr_vs_fed_funds",
+   "x": "date",
+   "y": "fed_funds",
+   "label": "EFFR",
+   "color": "orange"
+  }
+ ],
+ "y_format": {
+  "style": "percent",
+  "decimals": 2
+ }
+}
