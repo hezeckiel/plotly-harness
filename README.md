@@ -22,23 +22,29 @@ micromamba create -n py -c conda-forge python=3.12 pandas pydantic=2 pytest plot
 cd plotly-py && micromamba run -n py pip install -e .
 micromamba run -n py python scripts/build_datasets.py            # re-download data/ (needs network; fails loudly, no fallback)
 micromamba run -n py python -m plotly_py.cli examples/*.json     # GraphSpec -> ../graphs/*.json
-micromamba run -n py pytest                                      # 35 tests
+micromamba run -n py pytest                                      # 47 tests
 
 # UI (micromamba env `ui`: nodejs + pnpm)
 cd plotly-ui && micromamba run -n ui pnpm install
 micromamba run -n ui pnpm run dev                                # http://localhost:3000 (strictPort)
 ```
 
-Vite serves `../graphs` and `../data` directly (`/graphs/*.json`, `/graphs/index.json`, `/data/*.csv`); nothing is copied. `PLOTLY_HARNESS_ROOT` overrides the root the Python tool reads/writes (used by tests). The static serving is dev-server only; `pnpm run build` does not bundle graphs/data.
+Vite serves `../graphs` and `../data` directly (`/graphs/*.json`, `/graphs/index.json`, `/data/*.csv`); nothing is copied. `PLOTLY_HARNESS_ROOT` overrides the root the Python tool reads/writes (used by tests). In dev this is a Vite middleware. `pnpm run build` copies `graphs/` and `data/` into `plotly-ui/dist/` and writes `dist/graphs/index.json`, so the build is a static site. All fetch URLs are relative (`graphs/…`, `data/…`, `base: './'`), so it works under a subpath.
+
+## Deploy (GitHub Pages)
+`.github/workflows/pages.yml` builds `plotly-ui` on every push to `main` and deploys `plotly-ui/dist`. Enable it once under Settings → Pages → Source: **GitHub Actions**. The site is `https://<user>.github.io/<repo>/`. Only the viewer is hosted: new charts are created locally with the Python tool and committed (`graphs/*.json`).
 
 ## Tool contract
 
 `plotly_py.create_graph(spec: GraphSpec) -> GraphResult` and `list_datasets() -> list[DatasetInfo]` are plain typed functions with docstrings (the docstring is the tool description), registrable with Pydantic AI as-is. Errors are `GraphError` (a `ValueError`) with actionable messages, e.g. `column 'closee' not found in 'spx_ohlcv' (used as y); available: date, open, high, low, close, volume`. For Pydantic AI, wrap as `ModelRetry`.
 
 ### Spec JSON (Python/UI contract)
-A Plotly figure `{data, layout}` plus `schema_version: 1` and `name`. Traces carry no data arrays; each has
+A Plotly figure `{data, layout}` plus `name`. Traces carry no data arrays; each has
 `meta = {dataset, columns: {x, y} | {x, open, high, low, close}, group: {column, value} | null, aggregate: "sum"|"mean"|null, color: <name>|null, format: {style, currency, compact, decimals}}`.
 The UI fills the trace from the CSV (filtering by `group` first, then aggregating by x if `aggregate` is set).
+
+### Chart types
+`line`, `area`, `candlestick`, `bar`. `area` is a line filled down to zero (`fill: tozeroy`); `area_mode: "stack"` stacks series (one axis, same unit, non-negative). Areas need unique x per series (use `aggregate`), and have no secondary axis. Example: `examples/spx_volume_area.json`.
 
 ### Deviations from the brief (please review)
 - **`aggregate` field added** (`SeriesSpec.aggregate`, `meta.aggregate`). Without it, acceptance graph 4 (`balances` by market, grouped by currency) cannot be drawn: `balances` has one row per month×market×currency, so `x=market` repeats 12× per bar and Plotly would overplot them. The tool now rejects repeated x on bar charts and tells the agent to set `aggregate`. The example plots the mean month-end balance.
@@ -62,9 +68,9 @@ Presentation is owned by the viewer (`plotly-ui/src/theme.ts`, `GraphView.vue`),
 Screenshots in `screenshots/`.
 
 ## Verification
-- `pytest`: 35 passed (each chart type, group-by expansion, dual axis, main errors, no-data-arrays assertion, CLI).
+- `pytest`: 47 passed (each chart type, group-by expansion, dual axis, main errors, empty-data errors, no-data-arrays assertion, CLI).
 - Browser checks (Playwright): drag/double-click/wheel leave the range unchanged; slider drag changes it; on a dual-axis chart both lines start at the same height initially and after moving the slider; a hidden series stays hidden after a theme switch; no console errors. `pnpm run typecheck` passes. Dev server on :3000.
-- Headless Chromium (Playwright, run from outside the project) loaded each graph through the dropdown and read the drawn traces back from Plotly: `sofr_vs_fed_funds` 2 traces × 225 pts, `spx_vs_gold` 2 × 228, `spx_candlestick` 1 × 228, `balances_by_market` 3 × 3 bars. Screenshots in `screenshots/`. Error states (missing column, missing dataset, spec without `meta`) each show a message instead of a chart (checked in the first iteration; not re-screenshotted after the redesign).
+- Headless Chromium (Playwright, run from outside the project) loaded each graph through the dropdown and read the drawn traces back from Plotly: `sofr_vs_fed_funds` 2 traces × 225 pts, `spx_vs_gold` 2 × 228, `spx_candlestick` 1 × 228, `balances_by_market` 3 × 3 bars. Screenshots in `screenshots/`. Error states (missing column, missing dataset, spec without `meta`) each show a message instead of a chart (checked in the first iteration; not re-screenshotted after the redesign). **Blank-chart guards:** Python rejects a series with no plottable rows (empty dataset, all-missing `y` or OHLC values, a group with no data); the UI shows an error state for the same case after filtering/aggregation (checked in the browser by serving an emptied CSV and a non-existent group value).
 
 ## Findings
 
@@ -87,6 +93,7 @@ Screenshots in `screenshots/`.
 2. Bar `x` / `aggregate`: choosing `x=market` on a long-format table and forgetting `aggregate` (now an error); and `sum` vs `mean` for balances (a stock, so `sum` over months is meaningless; the tool can't know).
 3. `axis="secondary"` without `y2_title` (or `y2_title` without a secondary series): warning only.
 4. `group_by` on a numeric or high-cardinality column (rejected / warned above 20 traces); and the naming `<label> · <value>`, since the model may expect the label to be replaced.
-5. `bar_mode` on non-bar charts (rejected); `stack` for series with different units.
+5. `bar_mode` on non-bar charts or `area_mode` on non-area charts (rejected); `stack` for series with different units.
+8. Area charts on levels far from zero (rates, index levels): the fill is anchored at zero, so the line looks flat. Not detectable by the tool; covered by the prompt.
 6. Column and dataset names: usually fine after `list_datasets()`, but it will invent names (`fed_funds_rate`) if it skips discovery. Wrong-type picks (numeric `volume` as x) are caught.
 7. Duplicate series labels (rejected).

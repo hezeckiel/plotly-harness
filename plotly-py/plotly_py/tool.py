@@ -11,7 +11,6 @@ import plotly.graph_objects as go
 from .errors import GraphError
 from .models import ColumnInfo, ColumnKind, DatasetInfo, GraphResult, GraphSpec, SeriesSpec, ValueFormat
 
-SCHEMA_VERSION = 1
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_GROUPS = 20
 CATEGORY_LISTING_LIMIT = 20
@@ -100,6 +99,10 @@ def _validate_shape(spec: GraphSpec) -> None:
         raise GraphError(f"series labels must be unique; got {labels}")
     if spec.bar_mode and spec.chart_type != "bar":
         raise GraphError(f"bar_mode is only valid for chart_type 'bar', not '{spec.chart_type}'; omit it")
+    if spec.area_mode and spec.chart_type != "area":
+        raise GraphError(f"area_mode is only valid for chart_type 'area', not '{spec.chart_type}'; omit it")
+    if spec.area_mode == "stack" and any(s.axis == "secondary" for s in spec.series):
+        raise GraphError("stacked areas must share one axis: drop axis='secondary' or use area_mode 'overlay'")
     for s in spec.series:
         where = f"series '{s.label}'"
         if s.color and s.group_by:
@@ -120,8 +123,8 @@ def _validate_shape(spec: GraphSpec) -> None:
                 raise GraphError(f"{where}: chart_type '{spec.chart_type}' needs 'y' (a numeric column)")
             if s.ohlc is not None:
                 raise GraphError(f"{where}: 'ohlc' is only valid for candlestick; use 'y'")
-            if spec.chart_type == "bar" and s.axis == "secondary":
-                raise GraphError(f"{where}: secondary axis is not supported for bar charts; use chart_type 'line'")
+            if spec.chart_type in ("bar", "area") and s.axis == "secondary":
+                raise GraphError(f"{where}: secondary axis is not supported for {spec.chart_type} charts; use chart_type 'line'")
 
 
 def _trace(spec: GraphSpec, s: SeriesSpec, name: str, cols: dict, group: dict | None, fmt: ValueFormat):
@@ -130,13 +133,17 @@ def _trace(spec: GraphSpec, s: SeriesSpec, name: str, cols: dict, group: dict | 
     yaxis = "y2" if s.axis == "secondary" else "y"
     if spec.chart_type == "line":
         return go.Scatter(mode="lines", name=name, yaxis=yaxis, meta=meta)
+    if spec.chart_type == "area":
+        if spec.area_mode == "stack":
+            return go.Scatter(mode="lines", name=name, yaxis=yaxis, meta=meta, stackgroup="one")
+        return go.Scatter(mode="lines", name=name, yaxis=yaxis, meta=meta, fill="tozeroy")
     if spec.chart_type == "bar":
         return go.Bar(name=name, meta=meta)
     return go.Candlestick(name=name, meta=meta)
 
 
 def create_graph(spec: GraphSpec) -> GraphResult:
-    """Create a chart (line, candlestick or bar) and save it as graphs/<name>.json.
+    """Create a chart (line, area, candlestick or bar) and save it as graphs/<name>.json.
 
     Data is NEVER passed in: each series names a `dataset` and its columns, and the viewer loads
     the values itself. Call list_datasets() first to see valid dataset and column names.
@@ -146,6 +153,9 @@ def create_graph(spec: GraphSpec) -> GraphResult:
         axis='secondary' (plus y2_title) to plot series with very different scales on a right axis.
       - 'candlestick': each series needs `x` (date column) and `ohlc` (open/high/low/close columns);
         do not set `y`.
+      - 'area': like 'line' (x = date column, y = numeric) but filled down to zero, so the baseline must be
+        meaningful (volumes, balances, exposures; not rates or index levels). `area_mode` is 'overlay'
+        (default) or 'stack' (parts of one total: same unit, non-negative, one axis). No secondary axis.
       - 'bar': each series needs `x` and `y`; `bar_mode` is 'group' (default) or 'stack'.
     title, x_title and y_title are mandatory and must be meaningful (include units in y_title);
       y2_title is mandatory when any series uses axis='secondary'.
@@ -171,6 +181,8 @@ def create_graph(spec: GraphSpec) -> GraphResult:
 
     for s in spec.series:
         df = _load(s.dataset)
+        if len(df) == 0:
+            raise GraphError(f"dataset '{s.dataset}' has no rows; nothing to plot (series '{s.label}')")
         if spec.chart_type == "candlestick":
             if s.ohlc is None:  # already rejected by _validate_shape; narrows the type
                 raise GraphError(f"series '{s.label}': candlestick needs ohlc columns")
@@ -202,17 +214,24 @@ def create_graph(spec: GraphSpec) -> GraphResult:
         else:
             parts = [(s.label, None, df)]
 
+        if not parts:
+            raise GraphError(f"series '{s.label}': group_by '{s.group_by}' has no values in '{s.dataset}'; pick another category column")
+        plot_cols = [c for k, c in cols.items()]  # x plus y, or x plus open/high/low/close
         for name, group, sub in parts:
+            if len(sub.dropna(subset=plot_cols)) == 0:
+                raise GraphError(f"series '{name}' has nothing to plot: no row has values in all of: {', '.join(dict.fromkeys(plot_cols))}. Use columns that contain data (see list_datasets())")
             fig.add_trace(_trace(spec, s, name, cols, group, fmt))
             if spec.chart_type != "candlestick":
                 if not s.aggregate and sub[s.x].duplicated().any():
                     msg = (f"series '{name}': x column '{s.x}' has repeated values ({int(sub[s.x].duplicated().sum())} duplicates) "
                            f"in '{s.dataset}'; set aggregate='sum' or 'mean', or group_by another column")
-                    if spec.chart_type == "bar":
+                    if spec.chart_type in ("bar", "area"):
                         raise GraphError(msg)
                     warnings.append(msg)
                 if sub[s.y].isna().any():
                     warnings.append(f"series '{name}': {int(sub[s.y].isna().sum())} missing values in '{s.y}' (gaps)")
+                if spec.chart_type == "area" and spec.area_mode == "stack" and (sub[s.y] < 0).any():
+                    warnings.append(f"series '{name}': negative values in a stacked area; stacks of mixed signs are misleading")
                 med = float(sub[s.y].abs().median()) if len(sub) else 0.0
                 axis_scales.setdefault(s.axis, []).append((name, med))
 
@@ -244,7 +263,7 @@ def create_graph(spec: GraphSpec) -> GraphResult:
 
     fj = fig.to_plotly_json()
     fj["layout"].pop("template", None)
-    doc = {"schema_version": SCHEMA_VERSION, "name": spec.name, "data": fj["data"], "layout": fj["layout"]}
+    doc = {"name": spec.name, "data": fj["data"], "layout": fj["layout"]}
     out = _root() / "graphs" / f"{spec.name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2, default=str) + "\n")

@@ -134,6 +134,12 @@ export function themedLayout(specLayout: Obj, theme: ThemeName, traces: Obj[], o
   return out
 }
 
+/** '#rrggbb' -> 'rgba(r,g,b,a)' */
+const withAlpha = (hex: string, a: number): string => {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
 export function themedTrace(t: Obj, theme: ThemeName, color: string | undefined, fmt: ValueFormat, hover?: string[]): Obj {
   const out: Obj = { ...t }
   if (t.type === 'candlestick') {
@@ -145,7 +151,9 @@ export function themedTrace(t: Obj, theme: ThemeName, color: string | undefined,
     out.yhoverformat = `,.${decimalsOf(fmt)}f`
     out.xhoverformat = '%a %d %b %Y'
   } else if (t.type === 'scatter') {
-    out.line = { width: 2.5, color, ...(t.line ?? {}) }
+    const filled = t.fill !== undefined || t.stackgroup !== undefined
+    out.line = { width: filled ? 1.8 : 2.5, color, ...(t.line ?? {}) }
+    if (filled && color) out.fillcolor = withAlpha(color, t.stackgroup !== undefined ? 0.6 : 0.28)
   } else if (t.type === 'bar') {
     out.marker = { cornerradius: 4, color, ...(t.marker ?? {}) }
   }

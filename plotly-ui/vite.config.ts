@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
@@ -6,11 +6,26 @@ import { defineConfig, type Plugin } from 'vite'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Serves ../graphs and ../data as /graphs/* and /data/* (no copying), plus /graphs/index.json. */
+/** Dev: serves ../graphs and ../data as /graphs/* and /data/* (no copying), plus /graphs/index.json.
+ *  Build: copies them into the output folder and writes graphs/index.json, so the site is static. */
 function harnessStatic(): Plugin {
   const types: Record<string, string> = { '.json': 'application/json', '.csv': 'text/csv; charset=utf-8' }
+  let outDir = ''
   return {
     name: 'harness-static',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      // production build only (the dev server never runs closeBundle)
+      for (const dir of ['graphs', 'data']) {
+        const src = resolve(root, dir)
+        if (existsSync(src)) cpSync(src, resolve(outDir, dir), { recursive: true })
+      }
+      mkdirSync(resolve(outDir, 'graphs'), { recursive: true })
+      const specs = readdirSync(resolve(root, 'graphs')).filter((f) => f.endsWith('.json') && f !== 'index.json').sort()
+      writeFileSync(resolve(outDir, 'graphs', 'index.json'), JSON.stringify(specs))
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://x')
@@ -39,6 +54,7 @@ function harnessStatic(): Plugin {
 }
 
 export default defineConfig({
+  base: './', // relative asset URLs: works under https://<user>.github.io/<repo>/
   plugins: [vue(), harnessStatic()],
   server: { port: 3000, strictPort: true },
 })

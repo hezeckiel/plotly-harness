@@ -1,0 +1,63 @@
+{
+  "name": "spx_volume_area",
+  "data": [
+    {
+      "fill": "tozeroy",
+      "meta": {
+        "dataset": "spx_ohlcv",
+        "columns": {
+          "x": "date",
+          "y": "volume"
+        },
+        "group": null,
+        "aggregate": null,
+        "color": "sky",
+        "format": {
+          "style": "plain",
+          "currency": null,
+          "compact": true,
+          "decimals": null
+        }
+      },
+      "mode": "lines",
+      "name": "S&P 500 volume",
+      "yaxis": "y",
+      "type": "scatter"
+    }
+  ],
+  "layout": {
+    "title": {
+      "text": "S&P 500 daily volume, 2026 YTD"
+    },
+    "xaxis": {
+      "title": {
+        "text": "Date"
+      },
+      "type": "date"
+    },
+    "yaxis": {
+      "title": {
+        "text": "Volume (shares)"
+      }
+    },
+    "legend": {
+      "orientation": "h",
+      "y": -0.2
+    },
+    "margin": {
+      "t": 60,
+      "r": 60,
+      "b": 40,
+      "l": 70
+    },
+    "hovermode": "x unified",
+    "colorway": [
+      "#2a6fdb",
+      "#e8833a",
+      "#2a9d6f",
+      "#c0392b",
+      "#8e6bbf",
+      "#7f8c8d"
+    ]
+  }
+}

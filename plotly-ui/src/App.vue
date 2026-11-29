@@ -15,7 +15,7 @@ watchEffect(() => {
 
 onMounted(async () => {
   try {
-    const r = await fetch('/graphs/index.json')
+    const r = await fetch('graphs/index.json')
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     files.value = await r.json()
     selected.value = files.value[0] ?? ''

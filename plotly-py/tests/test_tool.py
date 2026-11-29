@@ -49,7 +49,7 @@ def test_line_multi(root):
         dict(dataset="sofr_vs_fed_funds", x="date", y="fed_funds", label="EFFR")]))
     doc = load(root)
     assert r.trace_count == 2 and r.chart_type == "line" and not r.warnings
-    assert doc["schema_version"] == 1 and doc["name"] == "t"
+    assert doc["name"] == "t" and "schema_version" not in doc
     assert doc["data"][0]["type"] == "scatter"
     assert doc["data"][1]["meta"] == {"dataset": "sofr_vs_fed_funds", "columns": {"x": "date", "y": "fed_funds"},
                                       "group": None, "aggregate": None, "color": None,
@@ -269,3 +269,70 @@ def test_percent_on_fractions_warns(root):
 def test_y2_format_unused_warns(root):
     r = create_graph(spec(y2_format=dict(style="bps")))
     assert any("y2_format is set" in w for w in r.warnings)
+
+
+def _write_csv(root, name, text):
+    (root / "data" / f"{name}.csv").write_text(text)
+
+
+def test_error_series_all_missing(root):
+    _write_csv(root, "empty_y", "date,v\n2026-01-02,\n2026-01-05,\n")
+    with pytest.raises(GraphError, match="nothing to plot"):
+        create_graph(spec(series=[dict(dataset="empty_y", x="date", y="v", label="V")]))
+    assert not (root / "graphs" / "t.json").exists()
+
+
+def test_error_dataset_without_rows(root):
+    _write_csv(root, "no_rows", "date,v\n")
+    with pytest.raises(GraphError, match="has no rows"):
+        create_graph(spec(series=[dict(dataset="no_rows", x="date", y="v", label="V")]))
+
+
+def test_error_group_with_only_missing_values(root):
+    _write_csv(root, "grp", "date,k,v\n2026-01-02,A,\n2026-01-05,A,\n2026-01-02,B,1\n")
+    with pytest.raises(GraphError, match=r"series 'V · A' has nothing to plot"):
+        create_graph(spec(series=[dict(dataset="grp", x="date", y="v", label="V", group_by="k")]))
+
+
+def test_error_group_by_column_empty(root):
+    _write_csv(root, "nogrp", "date,k,v\n2026-01-02,,1\n2026-01-05,,2\n")
+    with pytest.raises(GraphError):  # an all-empty column is not a category column or has no values
+        create_graph(spec(series=[dict(dataset="nogrp", x="date", y="v", label="V", group_by="k")]))
+
+
+def test_error_candlestick_missing_ohlc_values(root):
+    _write_csv(root, "bad_ohlc", "date,open,high,low,close\n2026-01-02,1,2,0.5,\n2026-01-05,1,2,0.5,\n")
+    with pytest.raises(GraphError, match="nothing to plot"):
+        create_graph(spec(chart_type="candlestick", series=[dict(dataset="bad_ohlc", x="date", label="C",
+                         ohlc=dict(open="open", high="high", low="low", close="close"))]))
+
+
+def test_partial_missing_values_still_ok(root):
+    _write_csv(root, "some", "date,v\n2026-01-02,\n2026-01-05,2\n")
+    r = create_graph(spec(series=[dict(dataset="some", x="date", y="v", label="V")]))
+    assert any("missing values" in w for w in r.warnings)
+
+
+def test_area_overlay(root):
+    r = create_graph(spec(chart_type="area", series=[dict(dataset="spx_ohlcv", x="date", y="volume", label="V")]))
+    doc = load(root)
+    assert r.trace_count == 1 and doc["data"][0]["fill"] == "tozeroy" and "stackgroup" not in doc["data"][0]
+    assert_no_data(doc)
+
+
+def test_area_stack_by_group(root):
+    create_graph(spec(chart_type="area", area_mode="stack", series=[
+        dict(dataset="balances", x="date", y="balance", label="B", group_by="currency", aggregate="sum")]))
+    doc = load(root)
+    assert len(doc["data"]) == 3 and {t["stackgroup"] for t in doc["data"]} == {"one"}
+
+
+@pytest.mark.parametrize("kw, match", [
+    (dict(chart_type="line", area_mode="stack"), "area_mode is only valid"),
+    (dict(chart_type="area", area_mode="stack", series=[dict(dataset="spx_vs_gold", x="date", y="spx_close", label="A", axis="secondary")], y2_title="Y2"), "share one axis"),
+    (dict(chart_type="area", series=[dict(dataset="spx_vs_gold", x="date", y="spx_close", label="A", axis="secondary")], y2_title="Y2"), "not supported for area"),
+    (dict(chart_type="area", series=[dict(dataset="balances", x="date", y="balance", label="B")]), "repeated values"),
+])
+def test_area_errors(kw, match):
+    with pytest.raises(GraphError, match=match):
+        create_graph(spec(**kw))

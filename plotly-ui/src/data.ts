@@ -23,8 +23,8 @@ export function loadDataset(name: string): Promise<Table> {
 }
 
 async function fetchTable(name: string): Promise<Table> {
-  const r = await fetch(`/data/${encodeURIComponent(name)}.csv`)
-  if (!r.ok) throw new SpecError(`Dataset '${name}' not found (GET /data/${name}.csv → ${r.status})`)
+  const r = await fetch(`data/${encodeURIComponent(name)}.csv`)
+  if (!r.ok) throw new SpecError(`Dataset '${name}' not found (GET data/${name}.csv → ${r.status})`)
   const parsed = csvParse(await r.text())
   const columns: Table['columns'] = {}
   for (const col of parsed.columns) {

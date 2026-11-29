@@ -45,7 +45,7 @@ class SeriesSpec(_Strict):
 
 class GraphSpec(_Strict):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$", max_length=64, description="Slug; becomes graphs/<name>.json. Lowercase letters, digits, '_' or '-'.")
-    chart_type: Literal["line", "candlestick", "bar"]
+    chart_type: Literal["line", "area", "candlestick", "bar"]
     title: Text = Field(description="Chart title. Required, never blank.")
     x_title: Text = Field(description="x axis name. Required, never blank.")
     y_title: Text = Field(description="y axis name, with the unit when known, e.g. 'Rate (%)'. Required, never blank.")
@@ -54,6 +54,7 @@ class GraphSpec(_Strict):
     y2_format: ValueFormat | None = Field(default=None, description="Number format/unit of the secondary y axis. Plain if omitted.")
     series: list[SeriesSpec] = Field(min_length=1)
     bar_mode: Literal["group", "stack"] | None = Field(default=None, description="Bar charts only. Defaults to 'group'.")
+    area_mode: Literal["overlay", "stack"] | None = Field(default=None, description="Area charts only. 'overlay' (default) draws each series filled down to zero; 'stack' stacks series to show parts of a total (same unit, non-negative).")
 
 
 class GraphResult(_Strict):

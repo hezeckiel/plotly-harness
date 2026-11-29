@@ -10,7 +10,7 @@ See `README.md` for run instructions and findings, `CLAUDE.md` for contributor/a
 
 ## Status
 
-Prototype complete and working. 35 tests pass, the type checks are clean (Pyright on the Python side, `vue-tsc` on the UI side), and all four example graphs render from CSV by reference in a real browser.
+Prototype complete and working. 47 tests pass, the type checks are clean (Pyright on the Python side, `vue-tsc` on the UI side), and all five example graphs render from CSV by reference in a real browser.
 
 | Area | State |
 |---|---|
@@ -18,11 +18,11 @@ Prototype complete and working. 35 tests pass, the type checks are clean (Pyrigh
 | Datasets | Done. Real 2026 YTD data (Yahoo Finance, FRED) + synthetic `balances`; per-dataset metadata JSON. |
 | UI viewer | Done. Dark/light, range slider, PNG-only modebar, legend selection, hidden weekend/holiday gaps, units and formats, softer slider, light header. |
 | Harness prompt | Drafted: `plotly-py/system_prompt.md` ("Graph" section). Not yet exercised with a real model. |
-| Acceptance graphs | `sofr_vs_fed_funds`, `spx_vs_gold` (dual axis), `spx_candlestick`, `balances_by_market`. |
+| Acceptance graphs | `sofr_vs_fed_funds`, `spx_vs_gold` (dual axis), `spx_candlestick`, `balances_by_market`, plus `spx_volume_area` (area chart, added after the brief). |
 
 ## Contract and decisions
 
-**Spec** = Plotly `{data, layout}` + `schema_version: 1` + `name`. Traces carry no data; each has `meta = {dataset, columns, group, aggregate, color, format}`. The UI fills traces from the CSV (filter by `group`, then aggregate by `x`).
+**Spec** = Plotly `{data, layout}` + `name`. Traces carry no data; each has `meta = {dataset, columns, group, aggregate, color, format}`. The UI fills traces from the CSV (filter by `group`, then aggregate by `x`).
 
 Deviations from the original brief:
 - `aggregate` (`sum`/`mean`) added: the `balances` bar chart is impossible without it (repeated `x`).
@@ -40,12 +40,14 @@ Product decisions made during design review:
 
 ## Known gaps
 
+- **Area charts** are anchored at zero (Plotly `tozeroy`), so rates or index levels look flat. The prompt tells the agent to avoid this; the tool cannot detect it. Stacked area charts were checked in a browser with a spec generated outside the repo; only the overlay example is committed.
 - **Polars / env convention.** Python code uses pandas and a micromamba env named `py`; the workspace convention is Polars and a different env. Port `plotly_py/` and `scripts/` to Polars (pytest should keep passing unchanged), then drop `pandas`/`pandas-stubs` from `pyproject.toml`.
 - **No agent run yet.** The system prompt and tool descriptions are untested with a real model. The field-error list in the README is a prediction.
 - **Python/UI drift risk.** `meta` is a private convention; there is no shared schema file. Options: generate a JSON Schema from the pydantic models and validate in the UI, or a contract test fed by `graphs/*.json`.
 - **Viewer tests are manual.** UI checks were run with a Playwright script kept outside the repo; they are not part of CI.
-- **Dev server only.** Vite middleware serves `graphs/` and `data/`; `pnpm run build` bundles neither.
+- **Static viewer only.** GitHub Pages hosts the viewer and the committed `graphs/` and `data/`; the Python tool does not run there (new charts are generated locally and committed).
 - **Screenshots** do not cover the error states after the redesign.
+- **Blank-chart guards are covered only for empty data.** Python and the UI now reject series with nothing to plot (empty dataset, all-missing `y`/OHLC, empty group). Still untested: odd date data hiding every point via `rangebreaks`, and the aligned dual-axis range on flat series (the line may be hard to see). Add both to the viewer smoke test (step 3).
 
 ## Next steps
 
@@ -70,4 +72,4 @@ Ordered; each is independent.
 
 ## Out of scope
 
-Authentication, deployment, Pydantic AI agent integration (until step 1 above), and chart types beyond line, candlestick and bar.
+Authentication, deployment, Pydantic AI agent integration (until step 1 above), and chart types beyond line, area, candlestick and bar.

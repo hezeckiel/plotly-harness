@@ -1,0 +1,11 @@
+{
+ "name": "spx_volume_area",
+ "chart_type": "area",
+ "title": "S&P 500 daily volume, 2026 YTD",
+ "x_title": "Date",
+ "y_title": "Volume (shares)",
+ "y_format": {"style": "plain", "compact": true},
+ "series": [
+  {"dataset": "spx_ohlcv", "x": "date", "y": "volume", "label": "S&P 500 volume", "color": "sky"}
+ ]
+}

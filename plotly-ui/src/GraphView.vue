@@ -19,7 +19,7 @@ interface Info { sources: string[]; period: string; retrieved: string; datasets:
 const loadMeta = (name: string): Promise<Record<string, any>> => {
   let p = metaCache.get(name)
   if (!p) {
-    p = fetch(`/data/${encodeURIComponent(name)}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+    p = fetch(`data/${encodeURIComponent(name)}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     metaCache.set(name, p)
   }
   return p
@@ -35,7 +35,6 @@ interface Meta {
 
 function validate(spec: any): void {
   if (!spec || typeof spec !== 'object') throw new SpecError('Spec is not a JSON object')
-  if (spec.schema_version !== 1) throw new SpecError(`Unsupported schema_version ${JSON.stringify(spec.schema_version)} (expected 1)`)
   if (!Array.isArray(spec.data) || !spec.data.length) throw new SpecError("Spec has no 'data' traces")
   const L = spec.layout ?? {}
   const need: [string, any][] = [['title', L.title?.text], ['x axis title', L.xaxis?.title?.text], ['y axis title', L.yaxis?.title?.text]]
@@ -201,7 +200,7 @@ async function render() {
   error.value = ''
   loading.value = true
   try {
-    const r = await fetch(`/graphs/${encodeURIComponent(props.file)}`)
+    const r = await fetch(`graphs/${encodeURIComponent(props.file)}`)
     if (!r.ok) throw new SpecError(`Spec '${props.file}' not found (HTTP ${r.status})`)
     let spec: any
     try {
@@ -213,6 +212,15 @@ async function render() {
     const names = [...new Set<string>(spec.data.map((t: Trace) => t.meta.dataset))]
     const tables = new Map(await Promise.all(names.map(async (n) => [n, await loadDataset(n)] as const)))
     const filled: Trace[] = spec.data.map((t: Trace) => fill(t, tables.get(t.meta.dataset)!))
+    filled.forEach((t) => {
+      const has = (k: string) => (t[k] ?? []).some((v: unknown) => v !== null && v !== undefined && v !== '')
+      const cols = t.type === 'candlestick' ? ['x', 'open', 'high', 'low', 'close'] : ['x', 'y']
+      if (!cols.every(has)) {
+        const m = t.meta as Meta
+        throw new SpecError(`Trace '${t.name ?? '?'}' has nothing to plot: no rows with values in ${Object.values(m.columns).join(', ')}` +
+          `${m.group ? ` where ${m.group.column} = '${m.group.value}'` : ''} in dataset '${m.dataset}'.`)
+      }
+    })
     // keep the user's hidden series across theme re-renders (but not across graphs)
     const sameGraph = lastFile === props.file
     const hidden = new Set<string>(sameGraph && el.value ? ((el.value as any).data ?? []).filter((t: Trace) => t.visible === 'legendonly').map((t: Trace) => t.name) : [])
