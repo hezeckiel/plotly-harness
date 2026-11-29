@@ -134,27 +134,19 @@ async function buildInfo(names: string[], tables: Map<string, Table>): Promise<I
 
 const fmtOf = (t: Trace): ValueFormat => ({ ...PLAIN, ...(t.meta?.format ?? {}) })
 
-/** Range start as epoch ms (Plotly gives 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS.fff'). */
-function rangeStartMs(r: unknown): number {
-  const str = String(r)
-  return Date.parse(str.length <= 10 ? `${str}T00:00:00Z` : `${str.replace(' ', 'T')}Z`)
-}
-
 /**
- * Dual axis: choose both y ranges so the first visible point of each axis' first series sits at the
- * same height, whatever the scales. Uses the slider window; returns null unless two axes are in use.
+ * Dual axis: choose both y ranges so the first point of each axis' first series sits at the same
+ * height, whatever the scales. Computed on the whole series, never on the slider window, so the
+ * axes do not move (or get squeezed) when the slider does. Null unless two axes are in use.
  */
-function alignRanges(traces: Trace[], range: [string, string] | null): { y?: [number, number]; y2?: [number, number] } | null {
-  const lo = range ? rangeStartMs(range[0]) : -Infinity
-  const hi = range ? rangeStartMs(range[1]) : Infinity
+function alignRanges(traces: Trace[]): { y?: [number, number]; y2?: [number, number] } | null {
   const stat = (axis: string) => {
     const ts = traces.filter((t) => t.type === 'scatter' && t.visible !== 'legendonly' && (t.yaxis ?? 'y') === axis)
     let start: number | null = null
     let min = Infinity, max = -Infinity
     ts.forEach((t, k) => {
       ;(t.y ?? []).forEach((v: unknown, i: number) => {
-        const ms = Date.parse(`${t.x[i]}T00:00:00Z`)
-        if (typeof v !== 'number' || ms < lo || ms > hi) return
+        if (typeof v !== 'number') return
         if (k === 0 && start === null) start = v
         min = Math.min(min, v)
         max = Math.max(max, v)
@@ -180,19 +172,84 @@ function alignRanges(traces: Trace[], range: [string, string] | null): { y?: [nu
   return { y: mk(a), y2: mk(b) }
 }
 
+/** Epoch ms of an x value: 'YYYY-MM-DD' (data) or 'YYYY-MM-DD HH:MM:SS.fff' (slider range). */
+function toMs(r: unknown): number {
+  const str = String(r)
+  return Date.parse(str.length <= 10 ? `${str}T00:00:00Z` : `${str.replace(' ', 'T')}Z`)
+}
+
+/**
+ * Single axis: y range that fits the data inside the slider window (6% padding), so narrowing the
+ * window never leaves the data squeezed into a band. Areas keep the zero baseline in view, stacked
+ * areas fit the cumulative total. Null (-> automatic) for bars or when nothing is visible.
+ */
+function fitRange(traces: Trace[], range: [string, string] | null): [number, number] | null {
+  const lo = range ? toMs(range[0]) : -Infinity
+  const hi = range ? toMs(range[1]) : Infinity
+  const vis = traces.filter((t) => t.visible !== 'legendonly' && (t.type === 'scatter' || t.type === 'candlestick'))
+  if (!vis.length || traces.some((t) => t.type === 'bar')) return null
+  let min = Infinity, max = -Infinity
+  const stack = new Map<string, number>()
+  for (const t of vis) {
+    const xs: string[] = t.x ?? []
+    for (let i = 0; i < xs.length; i++) {
+      const ms = toMs(xs[i])
+      if (ms < lo || ms > hi) continue
+      const vals = t.type === 'candlestick' ? [t.low?.[i], t.high?.[i]] : [t.y?.[i]]
+      for (const v of vals) {
+        if (typeof v !== 'number') continue
+        if (t.stackgroup !== undefined) {
+          const tot = (stack.get(xs[i]) ?? 0) + v
+          stack.set(xs[i], tot)
+          min = Math.min(min, 0, tot)
+          max = Math.max(max, tot)
+        } else {
+          min = Math.min(min, t.fill === 'tozeroy' ? Math.min(0, v) : v)
+          max = Math.max(max, t.fill === 'tozeroy' ? Math.max(0, v) : v)
+        }
+      }
+    }
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null
+  const pad = (max - min || Math.abs(max) || 1) * 0.06
+  const floorZero = min >= 0 && vis.some((t) => t.fill === 'tozeroy' || t.stackgroup !== undefined)
+  return [floorZero ? 0 : min - pad, max + pad]
+}
+
+/** y ranges for the current data: aligned from the full series on dual axes, fitted to the window otherwise. */
+function yRanges(traces: Trace[], range: [string, string] | null): { y?: [number, number]; y2?: [number, number] } | null {
+  if (traces.some((t) => t.yaxis === 'y2')) return alignRanges(traces)
+  const y = fitRange(traces, range)
+  return y ? { y } : null
+}
+
+/** Re-fit y after the slider moves or a series is hidden/shown. */
+function refit(gd: any) {
+  const xr = gd._fullLayout?.xaxis?.range
+  const r = yRanges(gd.data, xr ? [xr[0], xr[1]] : null)
+  const dual = gd.data.some((t: Trace) => t.yaxis === 'y2')
+  Plotly.relayout(gd, (r
+    ? { 'yaxis.range': r.y, 'yaxis.autorange': false, ...(dual ? { 'yaxis2.range': r.y2, 'yaxis2.autorange': false } : {}) }
+    : { 'yaxis.autorange': true, ...(dual ? { 'yaxis2.autorange': true } : {}) }) as any).then(() => fullHeightSlider(gd))
+}
+
+/**
+ * Plotly draws the slider's highlighted window as the visible x *and y* extent of the overview. Since the
+ * main y-axis is fitted to the window, that box would be a short strip; keep it the full slider height.
+ */
+function fullHeightSlider(gd: HTMLElement) {
+  const h = gd.querySelector('.rangeslider-bg')?.getAttribute('height')
+  if (!h) return
+  gd.querySelectorAll('.rangeslider-slidebox, .rangeslider-maskmin, .rangeslider-maskmax').forEach((e) => {
+    e.setAttribute('height', h)
+    e.setAttribute('y', '0')
+  })
+}
+
 function onRelayout(ev: Record<string, unknown>) {
   const gd = el.value as any
-  if (!gd || !gd.data?.some((t: Trace) => t.yaxis === 'y2')) return
-  if (!Object.keys(ev).some((k) => k.startsWith('xaxis.range') || k === 'xaxis.autorange')) return
-  setAlignment(gd)
-}
-/** Re-align after the slider moves or a series is hidden/shown. */
-function setAlignment(gd: any) {
-  const xr = gd._fullLayout?.xaxis?.range
-  const al = alignRanges(gd.data, xr ? [xr[0], xr[1]] : null)
-  Plotly.relayout(gd, al
-    ? ({ 'yaxis.range': al.y, 'yaxis.autorange': false, 'yaxis2.range': al.y2, 'yaxis2.autorange': false } as any)
-    : ({ 'yaxis.autorange': true, 'yaxis2.autorange': true } as any))
+  if (!gd || gd.data?.some((t: Trace) => t.yaxis === 'y2')) return // dual axis: fixed, see alignRanges
+  if (Object.keys(ev).some((k) => k === 'xaxis.range' || k === 'xaxis.range[0]' || k === 'xaxis.range[1]' || k === 'xaxis.autorange')) refit(gd)
 }
 
 async function render() {
@@ -246,7 +303,8 @@ async function render() {
         y: fmtOf(filled.find((t) => (t.yaxis ?? 'y') === 'y') ?? filled[0]),
         y2: fmtOf(filled.find((t) => t.yaxis === 'y2') ?? { meta: {} }),
       },
-      align: alignRanges(data, range), range,
+      align: yRanges(data, range), range,
+      overview: data.some((t: Trace) => t.yaxis === 'y2') ? null : fitRange(data, null),
     })
     if (my !== token || !el.value) return // superseded by a newer selection
     await Plotly.react(el.value, data, layout, { ...plotConfig, toImageButtonOptions: { ...plotConfig.toImageButtonOptions, filename: spec.name } })
@@ -254,7 +312,8 @@ async function render() {
     gd.removeAllListeners?.('plotly_relayout')
     gd.on('plotly_relayout', onRelayout)
     gd.removeAllListeners?.('plotly_restyle')
-    gd.on('plotly_restyle', () => gd.data?.some((t: Trace) => t.yaxis === 'y2') && setAlignment(gd))
+    gd.on('plotly_restyle', () => refit(gd))
+    fullHeightSlider(gd)
     ready.value = spec.name
   } catch (e) {
     if (my !== token) return

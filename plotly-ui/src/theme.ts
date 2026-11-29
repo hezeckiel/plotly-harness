@@ -90,7 +90,8 @@ export function resolveColors(traces: Obj[], theme: ThemeName): (string | undefi
 export interface LayoutOpts {
   rangebreaks: Obj[]; colors: (string | undefined)[]
   formats: { y: ValueFormat; y2: ValueFormat }
-  align: { y?: [number, number]; y2?: [number, number] } | null // dual axis: both lines start at the same height
+  overview: [number, number] | null // y range of the slider's overview plot (full series)
+  align: { y?: [number, number]; y2?: [number, number] } | null // fixed y ranges: fitted to the slider window, or aligned on dual axes
   range: [string, string] | null // keep the slider window across re-renders
 }
 
@@ -106,14 +107,25 @@ export function themedLayout(specLayout: Obj, theme: ThemeName, traces: Obj[], o
     title: { font: { color: p.text, size: 15 }, standoff: 14 },
     ...extra,
   })
-  const x = axis({ showline: true, ticks: 'outside', tickcolor: p.line })
+  // x: fixed bottom margin (room for two-line tick labels such as "Jul 13 / 2026"), otherwise the plot
+  // height jumps by a text line whenever the slider changes the label format
+  const x = axis({ showline: true, ticks: 'outside', tickcolor: p.line, automargin: false })
   if (isDate) {
     Object.assign(x, {
       hoverformat: '%a %d %b %Y', showspikes: true, spikemode: 'across', spikesnap: 'cursor',
       spikethickness: 1, spikecolor: p.line, spikedash: 'dot',
+      // single-line tick labels at every zoom level: Plotly's default switches to two lines ("Jul 13 / 2026"),
+      // which pushes the range slider down and shrinks the plot area
+      tickformatstops: [
+        { dtickrange: [null, 604800000], value: '%d %b %y' },
+        { dtickrange: [604800000, 'M1'], value: '%d %b %y' },
+        { dtickrange: ['M1', 'M12'], value: '%b %Y' },
+        { dtickrange: ['M12', null], value: '%Y' },
+      ],
       rangebreaks: o.rangebreaks,
       ...(o.range ? { range: o.range, autorange: false } : {}),
-      rangeslider: { visible: true, thickness: 0.1, bgcolor: 'rgba(0,0,0,0)', bordercolor: p.grid, borderwidth: 1 },
+      rangeslider: { visible: true, thickness: 0.1, ...(o.overview ? { yaxis: { rangemode: 'fixed', range: o.overview } } : {}), // overview always shows the full series
+         bgcolor: 'rgba(0,0,0,0)', bordercolor: p.grid, borderwidth: 1 },
     })
   }
   const rng = (r?: [number, number]) => (r ? { range: r, autorange: false } : {})
@@ -121,7 +133,7 @@ export function themedLayout(specLayout: Obj, theme: ThemeName, traces: Obj[], o
     autosize: true, paper_bgcolor: p.card, plot_bgcolor: p.card,
     dragmode: false, // no box-zoom/pan: the range slider is the only way to change the window
     font: { family: FONT, color: p.text, size: 13 },
-    margin: { t: 84, r: 24, b: 52, l: 24 },
+    margin: { t: 84, r: 24, b: isDate ? 64 : 52, l: 24 },
     title: { x: 0, xref: 'container', xanchor: 'left', y: 0.96, yanchor: 'top', font: { size: 19, color: p.text } },
     legend: { orientation: 'h', x: 1, xanchor: 'right', y: 1.02, yanchor: 'bottom', font: { color: p.text, size: 14 }, bgcolor: 'rgba(0,0,0,0)' },
     hoverlabel: { bgcolor: p.tipBg, bordercolor: p.tipBorder, font: { family: FONT, color: p.text, size: 13 }, align: 'left' },

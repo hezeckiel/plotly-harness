@@ -35,7 +35,8 @@ Product decisions made during design review:
 - **No zoom** (box, pan, wheel, double-click): the range slider is the only time control.
 - **Dark by default**, toggle remembered.
 - **Colourblind-safe** Okabe-Ito colour names mapped to per-theme hex; candlesticks stay green/red.
-- **Dual axis**: both lines start at the same height at the slider's left edge (live as the slider moves).
+- **Dual axis**: both lines start at the same height at the start of the data. Fixed from the full series: re-fitting on every slider move squeezed the lines, so the y-axes stay put when the slider moves.
+- **Slider behaviour:** single-axis charts fit the y-axis to the visible window; dual-axis charts keep fixed, aligned ranges; the plot height never changes (single-line date ticks, fixed bottom margin).
 - **Removed on request:** 1M/3M/6M/YTD/All buttons, rebase-to-100, log scale.
 
 ## Known gaps

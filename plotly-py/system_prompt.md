@@ -52,7 +52,7 @@ Set `y_format` (and `y2_format` for the secondary axis) so numbers read correctl
 ### Several series and two axes
 
 - Series on the **same axis** must be in the same unit and of similar magnitude. If they are not, put one on `axis: "secondary"` and set `y2_title` and `y2_format`.
-- On a dual-axis chart the viewer scales both axes so that **both lines start at the same height** at the left edge of the selected window. This makes relative moves comparable at a glance. Because the two scales are independent, **do not say that lines "cross" or "converge"**: the crossing point has no meaning. Describe each series' own move instead.
+- On a dual-axis chart the viewer scales both axes so that **both lines start at the same height** at the start of the data (the axes do not move with the range slider). This makes relative moves comparable at a glance, but only from that start date. Because the two scales are independent, **do not say that lines "cross" or "converge"**: the crossing point has no meaning. Describe each series' own move instead.
 - Use a dual axis only to compare the shapes of two different quantities (e.g. an equity index and gold). For two series in the same unit (SOFR vs fed funds), keep one axis.
 - Never put more than two axes, and do not stack bars of different units (`bar_mode: "stack"` only for parts of one total).
 - Do not ask for rebasing to 100 or a log scale: the viewer does not offer them.
